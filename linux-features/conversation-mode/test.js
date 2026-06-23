@@ -107,6 +107,9 @@ const driftedCurrentComposerControlSource =
 const assistantRenderSource =
   "return (0,$.jsx)(Ov,{item:n,alwaysShowActions:M,assistantCopyText:p,turnId:m,after:g,conversationId:o,cwd:u,renderCodeBlocksAsWritingBlocks:V})";
 
+const currentAssistantRenderSource =
+  "return (0,Y.jsx)(Xg,{item:ge,conversationId:e,hostId:t,conversationDetailLevel:ae,isTurnInProgress:B,cwd:d,resolvedApps:S,renderMcpApps:le,reportEntityType:T,toolActivityTurnKey:W,turnId:qe??void 0,processTargets:Je,projectlessOutputDirectory:B?null:_,assistantCopyText:Be??void 0,assistantAfter:Ht,hookStats:Xe,completedThreadGoal:A,hasArtifacts:zt,alwaysShowAssistantMessageActions:f,showAssistantMessageActionRow:!St&&!et,allowAddSelectedTextToChat:!p,onAssistantFileLinkOpen:q,onForkTurn:k})";
+
 const conversationGlobals = [
   "codexLinuxConversationAvailable",
   "codexLinuxConversationAssistant",
@@ -1814,6 +1817,12 @@ test("assistant render patch observes assistant text for automatic speech", () =
   assert.match(patched, /\$\.Fragment/);
 });
 
+test("assistant render patch observes the current assistant turn shape", () => {
+  const patched = twice(applyAssistantRenderPatch, currentAssistantRenderSource);
+  assert.match(patched, /codexLinuxConversationAssistant\?\.\(ge,Be\?\?void 0,e,qe\?\?void 0,B\)/);
+  assert.match(patched, /Y\.Fragment/);
+});
+
 test("assistant render patch preserves the current JSX runtime alias", () => {
   const source =
     "return (0,Q.jsx)(Ov,{item:n,alwaysShowActions:M,assistantCopyText:p,turnId:m,after:g,conversationId:o,cwd:u,renderCodeBlocksAsWritingBlocks:V})";
@@ -1836,7 +1845,7 @@ test("conversation mode patches matching app assets and records report entries",
         fs.writeFileSync(path.join(tempApp, "package.json"), JSON.stringify({ name: "codex" }));
         fs.writeFileSync(path.join(assetsDir, "browser-sidebar-comment-light-dismiss-test.js"), dictationSource);
         fs.writeFileSync(path.join(assetsDir, "composer-test.js"), composerControlSource);
-        fs.writeFileSync(path.join(assetsDir, "local-conversation-thread-test.js"), assistantRenderSource);
+        fs.writeFileSync(path.join(assetsDir, "local-conversation-turn-test.js"), currentAssistantRenderSource);
 
         const report = createPatchReport();
         const { warnings } = captureWarns(() => patchExtractedApp(tempApp, { report }));
@@ -1857,7 +1866,7 @@ test("conversation mode patches matching app assets and records report entries",
           /codexLinuxConversationToggle/,
         );
         assert.match(
-          fs.readFileSync(path.join(assetsDir, "local-conversation-thread-test.js"), "utf8"),
+          fs.readFileSync(path.join(assetsDir, "local-conversation-turn-test.js"), "utf8"),
           /codexLinuxConversationAssistant/,
         );
         for (const name of [

@@ -143,6 +143,10 @@ function readAloudButtonRowSource(jsxVar, itemVar, copyVar, conversationVar, eve
   return `(0,${jsxVar}.jsx)("div",{className:"codex-linux-read-aloud-row",children:${readAloudIconButtonSource(jsxVar, itemVar, copyVar, conversationVar, eventVar)}})`;
 }
 
+function readAloudAssistantActionButtonSource(jsxVar, copyVar, conversationVar) {
+  return `let R=${copyVar}==null?null:${readAloudIconButtonSource(jsxVar, "null", copyVar, conversationVar, "e")}`;
+}
+
 function applyIndexRuntimePatch(source) {
   return ensureReadAloudRuntime(source);
 }
@@ -176,6 +180,15 @@ function applyAssistantRenderPatch(source) {
   );
   if (patched !== source) {
     return patched;
+  }
+
+  const assistantActionRowNeedle =
+    "let M;return t[24]!==k||t[25]!==A||t[26]!==j||t[27]!==T||t[28]!==E||t[29]!==D||t[30]!==O?(M=(0,Y.jsxs)(`div`,{className:T,children:[E,D,O,k,A,j]}),";
+  if (source.includes(assistantActionRowNeedle)) {
+    return source.replace(
+      assistantActionRowNeedle,
+      `${readAloudAssistantActionButtonSource("Y", "S", "f")};${assistantActionRowNeedle.replace("children:[E,D,O,k,A,j]", "children:[E,R,D,O,k,A,j]")}`,
+    );
   }
 
   const needle = "(0,$.jsx)(O6,{item:e,assistantCopyText:l,assistantRatingEventContext:f,after:u,conversationId:n,cwd:o,onFork:g})";
@@ -672,6 +685,16 @@ module.exports = {
       missingDescription: "webview index or local conversation thread bundle",
       skipDescription: "read aloud assistant runtime patch",
       apply: applyWebviewPatch,
+    },
+    {
+      id: "assistant-action-row",
+      phase: "webview-asset",
+      order: 20625,
+      ciPolicy: "optional",
+      pattern: /^local-conversation-turn-.*\.js$/,
+      missingDescription: "local conversation turn bundle",
+      skipDescription: "read aloud assistant action row patch",
+      apply: applyAssistantRenderPatch,
     },
     {
       id: "settings-toggle",

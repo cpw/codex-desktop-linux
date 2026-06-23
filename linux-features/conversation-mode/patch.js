@@ -440,23 +440,33 @@ function propVar(match, name) {
   return match.match(re)?.[1] ?? "null";
 }
 
-function readAssistantObserveSource(itemVar, copyVar, conversationVar, turnVar) {
-  return `globalThis.codexLinuxConversationAssistant?.(${itemVar},${copyVar},${conversationVar},${turnVar},typeof c!="undefined"?c:null)??null`;
+function readAssistantObserveSource(itemVar, copyVar, conversationVar, turnVar, progressVar = `typeof c!="undefined"?c:null`) {
+  return `globalThis.codexLinuxConversationAssistant?.(${itemVar},${copyVar},${conversationVar},${turnVar},${progressVar})??null`;
 }
 
 function applyAssistantRenderPatch(source) {
   if (source.includes("codexLinuxConversationAssistant?.(")) {
     return source;
   }
-  const jsxCallPattern =
-    /\(0,([A-Za-z_$][\w$]*)\.jsx\)\(([A-Za-z_$][\w$]*),\{item:([A-Za-z_$][\w$]*),([^{}]*?)assistantCopyText:([A-Za-z_$][\w$]*),([^{}]*?)conversationId:([A-Za-z_$][\w$]*),[^{}]*?\}\)/g;
-  const patched = source.replace(
-    jsxCallPattern,
-    (match, jsxVar, _component, itemVar, _beforeCopy, copyVar, _beforeConversation, conversationVar) =>
-      `(0,${jsxVar}.jsxs)(${jsxVar}.Fragment,{children:[${match},${readAssistantObserveSource(itemVar, copyVar, conversationVar, propVar(match, "turnId"))}]})`,
+  const currentAssistantRenderPattern =
+    /\(0,([A-Za-z_$][\w$]*)\.jsx\)\(([A-Za-z_$][\w$]*),\{item:([^,{}]+),conversationId:([^,{}]+),[^{}]*?isTurnInProgress:([^,{}]+),[^{}]*?turnId:([^,{}]+),[^{}]*?assistantCopyText:([^,{}]+),[^{}]*?\}\)/g;
+  const legacyAssistantRenderPattern =
+    /\(0,([A-Za-z_$][\w$]*)\.jsx\)\(([A-Za-z_$][\w$]*),\{item:([^,{}]+),[^{}]*?assistantCopyText:([^,{}]+),[^{}]*?turnId:([^,{}]+),[^{}]*?conversationId:([^,{}]+),[^{}]*?\}\)/g;
+  const currentPatched = source.replace(
+    currentAssistantRenderPattern,
+    (match, jsxVar, _component, itemExpr, conversationExpr, turnProgressExpr, turnExpr, copyExpr) =>
+      `(0,${jsxVar}.jsxs)(${jsxVar}.Fragment,{children:[${match},${readAssistantObserveSource(itemExpr, copyExpr, conversationExpr, turnExpr, turnProgressExpr)}]})`,
   );
-  if (patched !== source) {
-    return patched;
+  if (currentPatched !== source) {
+    return currentPatched;
+  }
+  const legacyPatched = source.replace(
+    legacyAssistantRenderPattern,
+    (match, jsxVar, _component, itemExpr, copyExpr, turnExpr, conversationExpr) =>
+      `(0,${jsxVar}.jsxs)(${jsxVar}.Fragment,{children:[${match},${readAssistantObserveSource(itemExpr, copyExpr, conversationExpr, turnExpr)}]})`,
+  );
+  if (legacyPatched !== source) {
+    return legacyPatched;
   }
   if (source.includes("assistantCopyText")) {
     warn("Could not find assistant message render call", "conversation mode assistant observer patch");
@@ -511,7 +521,7 @@ module.exports = {
       phase: "webview-asset",
       order: 20710,
       ciPolicy: "optional",
-      pattern: /^(index|local-conversation-thread)-.*\.js$/,
+      pattern: /^(index|local-conversation-(?:thread|turn))-.*\.js$/,
       missingDescription: "conversation thread bundle",
       skipDescription: "conversation mode assistant observer patch",
       apply: applyAssistantRenderPatch,

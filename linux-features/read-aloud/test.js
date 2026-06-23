@@ -855,6 +855,23 @@ test("assistant render patch adds an explicit read aloud button under the messag
   assert.match(patched, /\$\.Fragment/);
 });
 
+test("assistant action row patch adds an explicit read aloud button in the current bundle shape", () => {
+  const source = "function yu(e){let S=s!=null&&s.trim().length>0?s:null;let M;return t[24]!==k||t[25]!==A||t[26]!==j||t[27]!==T||t[28]!==E||t[29]!==D||t[30]!==O?(M=(0,Y.jsxs)(`div`,{className:T,children:[E,D,O,k,A,j]}),t[24]!==k||t[25]!==A||t[26]!==j||t[27]!==T||t[28]!==E||t[29]!==D||t[30]!==O):M=t[31],M}";
+  const patched = twice(applyAssistantRenderPatch, source);
+  assert.match(patched, /codex-linux-read-aloud-button/);
+  assert.match(patched, /codex-linux-read-aloud-icon/);
+  assert.match(patched, /let R=S==null\?null:/);
+  assert.match(patched, /globalThis\.codexLinuxReadAloudClick\?\.\(null,S,f,e\.currentTarget\)/);
+  assert.match(patched, /children:\[E,R,D,O,k,A,j\]/);
+});
+
+test("assistant action row patch is registered for the turn bundle", () => {
+  const { patches } = require("./patch.js");
+  const patch = patches.find((entry) => entry.id === "assistant-action-row");
+  assert.ok(patch);
+  assert.match(String(patch.pattern), /local-conversation-turn/);
+});
+
 test("assistant render patch preserves the current JSX runtime alias", () => {
   const source = "return (0,Q.jsx)(Ov,{item:n,alwaysShowActions:M,assistantCopyText:p,turnId:m,autoReviewStats:y,hookStats:b,completedThreadGoal:x,after:g,conversationId:o,cwd:u,forceCodeBlockWordWrap:V,hasArtifacts:F,onAddSelectedTextToChat:H,onFileLinkOpen:v,onFork:D,renderCodeBlocksAsWritingBlocks:V})";
   const patched = twice(applyAssistantRenderPatch, source);
